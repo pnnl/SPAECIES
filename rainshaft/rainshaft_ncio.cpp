@@ -205,19 +205,30 @@ void NetcdfWriter::write_grid(const RainshaftGrid& grid, const std::size_t case_
                "write variable 'p_mid'");
 }
 
-void NetcdfWriter::write_states(const std::vector<StateConst>& arrays, const std::size_t case_idx) {
+void NetcdfWriter::write_states(const RainshaftSolution& solution, const std::size_t case_idx) {
+  const auto& arrays = solution.states;
+  const auto& times = solution.times;
   require_nonempty(arrays.size(), "state array list");
+  if (times.size() != arrays.size()) {
+    throw std::invalid_argument("state arrays and output times must have the same size");
+  }
   const int caseid = get_dimension_id(ncid, "case");
   const int levid = get_dimension_id(ncid, "lev");
   int timeid;
   const int time_status = nc_inq_dimid(ncid, "time", &timeid);
   if (time_status == NC_EBADDIM) {
-    check_netcdf(nc_def_dim(ncid, "time", arrays.size(), &timeid), "define dimension 'time'");
+    check_netcdf(nc_def_dim(ncid, "time", NC_UNLIMITED, &timeid), "define dimension 'time'");
   } else {
     check_netcdf(time_status, "query dimension 'time'");
   }
 
   const int scalar_dimids[2] = {caseid, timeid};
+  const int timevarid = get_or_define_variable(ncid, "time", NC_DOUBLE, 2, scalar_dimids);
+  const std::size_t time_starts[2] = {case_idx, 0};
+  const std::size_t time_counts[2] = {1, times.size()};
+  check_netcdf(nc_put_vara_double(ncid, timevarid, time_starts, time_counts, times.data()),
+               "write variable 'time'");
+
   const int level_dimids[3] = {caseid, timeid, levid};
   const auto& var_descs = arrays.front().var_descs();
   std::vector<int> varids;
