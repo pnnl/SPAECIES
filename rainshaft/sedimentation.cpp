@@ -67,6 +67,9 @@ void Sedimentation::calc_tend(const RainshaftConstants &constants,
   VarMut nr_tend = *tend.get_variable("nr_tend");
   VarMut qr_tend = *tend.get_variable("qr_tend");
 
+  std::optional<VarMut> sed_nr_flux = tend.get_variable("sed_nr_flux");
+  std::optional<VarMut> sed_qr_flux = tend.get_variable("sed_qr_flux");
+
   for (std::size_t il = 0; il != grid.nlev; ++il)
   {
     const auto [v0, v3] = rain_fall_speeds(constants, dvars.rho_dry[il], dvars.lambdar[il]);
@@ -79,6 +82,14 @@ void Sedimentation::calc_tend(const RainshaftConstants &constants,
     rho_prev = dvars.rho_dry[il];
     nr_flux_prev = nr_flux;
     qr_flux_prev = qr_flux;
+  }
+
+  // The final fluxes leave the bottommost layer at the ground.
+  if (sed_nr_flux) {
+    (*sed_nr_flux)[0] += nr_flux_prev;
+  }
+  if (sed_qr_flux) {
+    (*sed_qr_flux)[0] += qr_flux_prev;
   }
 }
 
@@ -160,5 +171,5 @@ std::set<std::string> Sedimentation::get_required_vars() const
 
 std::set<std::string> Sedimentation::get_optional_vars() const
 {
-  return {};
+  return {"sed_nr_flux", "sed_qr_flux"};
 }
